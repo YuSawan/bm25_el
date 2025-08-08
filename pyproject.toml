@@ -1,11 +1,35 @@
 [project]
 name = "bm25-el"
 version = "0.1.0"
-description = "Add your description here"
+description = "A library for BM25-based entity linking"
+authors = [{ name = "Yuya Sawada", email = "sawada.yuya.sr7@naist.ac.jp" }]
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "bm25s[full]>=0.2.13",
+    "datasets>=4.0.0",
     "sudachidict-core>=20250515",
     "sudachipy>=0.6.10",
 ]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.15.0",
+    "pytest>=8.3.5",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests",]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning"]
+
+[project.scripts]
+get_candidates = "src.cli.get_candidates:cli_main"
+bm25_eval = "src.cli.eval:cli_main"
+build_index = "src.cli.build_index:cli_main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
