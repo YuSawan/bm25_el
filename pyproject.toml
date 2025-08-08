@@ -1,0 +1,11 @@
+[project]
+name = "bm25-el"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "bm25s[full]>=0.2.13",
+    "sudachidict-core>=20250515",
+    "sudachipy>=0.6.10",
+]
