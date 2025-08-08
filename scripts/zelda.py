@@ -145,7 +145,7 @@ def convert_data_to_ours(args: Namespace) -> list[tuple[str, str]]:
     all_titles = []
 
     input_file = os.path.join(input_dir, "train_data/zelda_train.conll")
-    output_path = os.path.join(output_dir, "zelda_train.jsonl")
+    output_path = os.path.join(output_dir, "train_zelda.jsonl")
     print(f"Processing {input_file} to {output_path}")
     dataset, titles = _convert_conll_to_ours(input_file)
     with open(output_path, 'w', encoding='utf-8') as f:
@@ -174,7 +174,7 @@ def convert_description_to_dictionary(args: Namespace, titles: list[tuple[str, s
         args (Namespace): Command line arguments containing input and output file paths.
     """
     description_file = os.path.join(args.input_dir, "other/entity_descriptions.jsonl")
-    output_path = os.path.join(args.output_dir, "zelda_dictionary.jsonl")
+    output_path = os.path.join(args.output_dir, "dictionary.jsonl")
 
     descriptions = {}
     for line in open(description_file, 'r', encoding='utf-8'):
