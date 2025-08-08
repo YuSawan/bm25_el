@@ -84,7 +84,7 @@ def _conll_tags_to_spans(tags: Iterable[str], links: Iterable[str]) -> Iterable[
     for i, (tag, link_tag) in enumerate(zip(list(tags) + ["O"], list(links) + ["O"])):
         if tag == "O":
             if start >= 0:
-                assert label is not None
+                assert label is not None and link is not None
                 yield (start, i, label, link)
                 start, label, link = -1, None, None
         else:
@@ -92,13 +92,13 @@ def _conll_tags_to_spans(tags: Iterable[str], links: Iterable[str]) -> Iterable[
             cur_link = link_tag[2:]
             if tag.startswith("B"):
                 if start >= 0:
-                    assert label is not None
+                    assert label is not None and link is not None
                     yield (start, i, label, link)
                 start, label, link = i, cur_label, cur_link
             else:
                 if cur_label != label:
                     if start >= 0:
-                        assert label is not None
+                        assert label is not None and link is not None
                         yield (start, i, label, link)
                     start, label, link = i, cur_label, cur_link
 
