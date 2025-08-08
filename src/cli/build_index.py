@@ -11,11 +11,7 @@ def main(args: Namespace) -> None:
     dictionary = EntityDictionary(
         dictionary_path=args.dictionary_file,
     )
-    bm25_retriever = BM25Retriever(
-        dictionary,
-        top_k=10,
-        lang='en'
-    )
+    bm25_retriever = BM25Retriever(dictionary, lang=args.lang)
     bm25_retriever.build_index()
     bm25_retriever.dump(args.output_dir)
 

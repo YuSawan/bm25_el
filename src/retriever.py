@@ -1,5 +1,5 @@
 from logging import INFO, getLogger
-from typing import Literal, Optional, Union
+from typing import Literal, Union
 
 import bm25s
 import numpy as np
@@ -66,15 +66,9 @@ class BM25Retriever:
     def __init__(
             self,
             dictionary: EntityDictionary,
-            top_k: int,
             lang: str = 'en'
         ) -> None:
             self.dictionary = dictionary
-            self.top_k = top_k
-            if self.top_k <= 0:
-                raise RuntimeError("K is zero or under zero.")
-            if self.top_k >= len(self.dictionary):
-                raise RuntimeError("K is same or over the size of dictionary")
             self.meta_ids_to_keys: dict[int, str] = {}
             if lang == 'en':
                 self.tokenize_func = whitespace_tokenize
@@ -89,33 +83,39 @@ class BM25Retriever:
         self.corpus_tokens = self.tokenize_func(self.dictionary.entity_dict["description"])
         self.index.index(self.corpus_tokens)
 
-    def search_knn(self, query: str|list[str], top_k: Optional[int] = None, n_threads: int = -1) -> tuple[np.ndarray, np.ndarray]:
-        K = self.top_k if top_k is None else top_k
-        if K <= 0:
+    def search_knn(self, query: str|list[str], top_k: int, n_threads: int = -1) -> tuple[np.ndarray, np.ndarray]:
+        if top_k <= 0:
             raise RuntimeError("K is zero or under zero.")
-        if K > len(self.dictionary):
-            K = len(self.dictionary)
+        if top_k > len(self.dictionary):
+            top_k = len(self.dictionary)
             logger.warning(f"K is over size of dictionary. K is modified to size of dictionary to {len(self.dictionary)}")
 
         query_tokens = self.tokenize_func(query)
-        results, scores = self.index.retrieve(query_tokens, k=K, n_threads=n_threads)
-
+        results, scores = self.index.retrieve(query_tokens, k=top_k, n_threads=n_threads)
         return scores, results
 
-    def get_hard_negatives(self, dataset: Dataset, n_threads: int = -1) -> list[list[str]]:
-        queries = [text[span[0]: span[1]] for text, span in zip(dataset['text'], dataset['entity_span'])]
-        _, results = self.search_knn(queries, top_k=self.top_k+1, n_threads=n_threads)
-        labels = dataset['labels']
+    def get_hard_negatives(self, dataset: Dataset, top_k: int, n_threads: int = -1) -> tuple[list[list[str]], list[list[str]]]:
+        queries, labels = [], []
+        max_entities_in_data = 1
+        for data in dataset:
+            for example in data["examples"]:
+                text = example["text"]
+                for ent in example["entities"]:
+                    queries.append(text[ent["start"]: ent["end"]])
+                    labels.append(ent['label'])
+                    max_entities_in_data = max(max_entities_in_data, len(ent['label']))
+        _, results = self.search_knn(queries, top_k=top_k+max_entities_in_data, n_threads=n_threads)
 
-        candidate_ids = []
+        hard_negative_ids, candidate_ids = [], []
         for i in range(results.shape[0]):
             indices = [self.dictionary[j].id for j in results[i].tolist()]
-            if self.dictionary[labels[i][0]].id in indices:
-                indices.remove(self.dictionary[labels[i][0]].id)
-            else:
-                indices = indices[:self.top_k]
-            candidate_ids.append(indices)
-        return candidate_ids
+            candidate_ids.append(indices[:top_k])
+            for label in labels[i]:
+                if label in indices:
+                    indices.remove(label)
+            indices = indices[:top_k]
+            hard_negative_ids.append(indices)
+        return candidate_ids, hard_negative_ids
 
     def dump(self, index_path: str) -> None:
         self.serialize(index_path)
