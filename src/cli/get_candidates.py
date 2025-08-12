@@ -56,7 +56,7 @@ def main(args: Namespace) -> None:
     for filename in args.input_file:
         print(filename)
         raw_dataset = read_dataset(train_file=filename)['train']
-        bm25_retriever = BM25Retriever(dictionary, lang='en')
+        bm25_retriever = BM25Retriever(dictionary, lang=args.lang)
         bm25_retriever.deserialize_from(args.retriever_dir)
         candidate_ids, hard_negatives = bm25_retriever.get_hard_negatives(raw_dataset, top_k=args.top_k, n_threads=args.num_workers)
         train_data = add_candidate_ids(raw_dataset, candidate_ids, hard_negatives)
