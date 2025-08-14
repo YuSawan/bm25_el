@@ -30,23 +30,22 @@ def evaluate(
     true = results.shape[0]
     for i in range(results.shape[0]):
         indices = [dictionary[j].id for j in results[i].tolist()]
+        best_rank = 0
         for label in labels[i]:
-            best_rank = 0
             if label in indices:
                 rank = indices.index(label) + 1
                 if best_rank == 0 or rank < best_rank:
                     best_rank = rank
-            if best_rank > 0:
-                if best_rank == 1:
-                    tp_1 += 1
-                if best_rank <= 10:
-                    tp_10 += 1
-                if best_rank <= 50:
-                    tp_50 += 1
-                if best_rank <= 100:
-                    tp_100 += 1
-                reciprocal_rank += 1 / best_rank
-                break
+        if best_rank > 0:
+            if best_rank == 1:
+                tp_1 += 1
+            if best_rank <= 10:
+                tp_10 += 1
+            if best_rank <= 50:
+                tp_50 += 1
+            if best_rank <= 100:
+                tp_100 += 1
+            reciprocal_rank += 1 / best_rank
 
 
     r_1 = tp_1 / true if true > 0 else 0.
