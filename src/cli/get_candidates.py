@@ -3,7 +3,7 @@ import logging
 import os
 from argparse import ArgumentParser, Namespace
 
-from datasets import Dataset
+from tqdm.auto import tqdm
 
 from src.dataset import read_dataset
 from src.dictionary import EntityDictionary
@@ -12,32 +12,7 @@ from src.retriever import BM25Retriever
 logger = logging.getLogger(__name__)
 
 
-def add_candidate_ids(dataset: Dataset, candidate_ids: list[list[str]], hard_negative_ids: list[list[str]]) -> list[dict]:
-    added_dataset = []
-    for data in dataset:
-        examples = {"id": data["id"], "examples": []}
-        for example in data["examples"]:
-            entities = example["entities"]
-            example = {"id": example["id"], "text": example["text"], "entities": []}
-            for entity in entities:
-                candidates = candidate_ids.pop(0)
-                hard_negatives = hard_negative_ids.pop(0)
-                example["entities"].append({
-                    "start": entity["start"],
-                    "end": entity["end"],
-                    "label": entity["label"],
-                    "title": entity["title"],
-                    "text": entity["text"],
-                    "candidates": candidates,
-                    "hard_negatives": hard_negatives
-                })
-            examples["examples"].append(example)
-        added_dataset.append(examples)
-    assert not candidate_ids
-    return added_dataset
-
-
-def write_jsonl(dataset: list[dict], output_path: str) -> None:
+def write_jsonl(dataset: list[dict], retriever: BM25Retriever, output_path: str, top_k: int, n_threads: int) -> None:
     """
     Write a dataset to a JSONL file.
 
@@ -45,9 +20,30 @@ def write_jsonl(dataset: list[dict], output_path: str) -> None:
         dataset (list[dict]): The dataset to write.
         output_path (str): The path to the output JSONL file.
     """
+    pbar = tqdm(total=len(dataset))
     with open(output_path, 'w', encoding='utf-8') as f:
         for data in dataset:
-            f.write(json.dumps(data, ensure_ascii=False) + '\n')
+            candidate_ids, hard_negative_ids = retriever.get_hard_negatives(data["examples"], top_k, n_threads)
+            examples = {"id": data["id"], "examples": []}
+            for example in data["examples"]:
+                entities = example["entities"]
+                example = {"id": example["id"], "text": example["text"], "entities": []}
+                for entity in entities:
+                    candidates = candidate_ids.pop(0)
+                    hard_negatives = hard_negative_ids.pop(0)
+                    example["entities"].append({
+                        "start": entity["start"],
+                        "end": entity["end"],
+                        "label": entity["label"],
+                        "title": entity["title"],
+                        "text": entity["text"],
+                        "candidates": candidates,
+                        "hard_negatives": hard_negatives
+                    })
+                examples["examples"].append(example)
+            f.write(json.dumps(examples, ensure_ascii=False) + '\n')
+            pbar.update(1)
+    pbar.close()
 
 
 def main(args: Namespace) -> None:
@@ -58,9 +54,13 @@ def main(args: Namespace) -> None:
         raw_dataset = read_dataset(train_file=filename)['train']
         bm25_retriever = BM25Retriever(dictionary, lang=args.lang)
         bm25_retriever.deserialize_from(args.retriever_dir)
-        candidate_ids, hard_negatives = bm25_retriever.get_hard_negatives(raw_dataset, top_k=args.top_k, n_threads=args.num_workers)
-        train_data = add_candidate_ids(raw_dataset, candidate_ids, hard_negatives)
-        write_jsonl(train_data, os.path.join(args.output_dir, os.path.basename(filename).replace('.jsonl', '_candidates.jsonl')))
+        write_jsonl(
+            raw_dataset,
+            bm25_retriever,
+            os.path.join(args.output_dir, os.path.basename(filename).replace('.jsonl', '_candidates.jsonl')),
+            args.top_k,
+            args.num_workers
+        )
 
 def cli_main() -> None:
     parser = ArgumentParser(description="Build BM25 index for entity linking")

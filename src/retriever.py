@@ -5,7 +5,6 @@ import bm25s
 import numpy as np
 from bm25s.hf import BM25HF
 from bm25s.tokenization import Tokenized
-from datasets import Dataset
 
 from .dictionary import EntityDictionary
 from .stopwords import ENGLISH_STOP_WORDS, JAPANESE_STOP_WORDS
@@ -94,16 +93,15 @@ class BM25Retriever:
         results, scores = self.index.retrieve(query_tokens, k=top_k, n_threads=n_threads)
         return scores, results
 
-    def get_hard_negatives(self, dataset: Dataset, top_k: int, n_threads: int = -1) -> tuple[list[list[str]], list[list[str]]]:
-        queries, labels = [], []
+    def get_hard_negatives(self, examples: list[dict], top_k: int, n_threads: int = -1) -> tuple[list[list[str]], list[list[str]]]:
         max_entities_in_data = 1
-        for data in dataset:
-            for example in data["examples"]:
-                text = example["text"]
-                for ent in example["entities"]:
-                    queries.append(text[ent["start"]: ent["end"]])
-                    labels.append(ent['label'])
-                    max_entities_in_data = max(max_entities_in_data, len(ent['label']))
+        queries, labels = [], []
+        for example in examples:
+            text = example["text"]
+            for ent in example["entities"]:
+                queries.append(text[ent["start"]: ent["end"]])
+                labels.append(ent['label'])
+                max_entities_in_data = max(max_entities_in_data, len(ent['label']))
         _, results = self.search_knn(queries, top_k=top_k+max_entities_in_data, n_threads=n_threads)
 
         hard_negative_ids, candidate_ids = [], []
